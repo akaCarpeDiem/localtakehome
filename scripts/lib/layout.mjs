@@ -53,6 +53,7 @@ export const TOOL_LINKS = [
   { href: "/401k-calculator/", label: "401(k)", blurb: "What saving costs your paycheck" },
   { href: "/w4-calculator/", label: "W-4", blurb: "How each W-4 step moves your pay" },
   { href: "/contractor-vs-w2/", label: "Contractor or employee", blurb: "1099 against W-2" },
+  { href: "/quarterly-tax-calculator/", label: "Quarterly 1099 tax", blurb: "Form 1040-ES payments by quarter" },
   { href: "/employer-cost-calculator/", label: "Employer cost", blurb: "What a salary costs to pay" },
   { href: "/map/", label: "Take-home pay by state", blurb: "All states ranked for your salary" },
   { href: "/local-taxes/", label: "City and county taxes", blurb: "Every local income tax we cover" },
@@ -130,6 +131,8 @@ export function renderPage(page, assets) {
   // ads: false leaves the AdSense loader off this page. The 404 page sets it.
   const adsense = page.ads !== false ? `\n  ${ADSENSE_TAG}` : "";
 
+  const ogType = page.ogType || "website";
+  const articleMeta = ogType === "article" ? `\n  <meta property="article:modified_time" content="${esc(page.lastmod || "2026-12-03")}">` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -143,13 +146,18 @@ ${GA_TAG}
   <meta name="theme-color" content="#F4EFE6">
   <meta property="og:title" content="${esc(page.ogTitle || title)}">
   <meta property="og:description" content="${esc(page.description)}">
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="${ogType}">
   <meta property="og:url" content="${url}">
   <meta property="og:site_name" content="${SITE.name}">
   <meta property="og:image" content="${SITE.origin}/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LocalTakehome — U.S. federal, state and local paycheck calculator">${articleMeta}
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${esc(page.ogTitle || title)}">
+  <meta name="twitter:description" content="${esc(page.description)}">
+  <meta name="twitter:image" content="${SITE.origin}/og.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="/site.webmanifest">
@@ -167,6 +175,7 @@ ${GA_TAG}
         <img class="brand-lockup" src="/assets/localtakehome-lockup-360.png" width="360" height="236" alt="LocalTakehome">
         <span class="tagline">True take-home pay for where you actually <span class="tagline-live">live.</span></span>
       </a>
+      <button class="search-btn" type="button" data-search-open aria-label="Search states, cities, calculators and guides"><span>Search</span><kbd>Ctrl K</kbd></button>
       <button class="menu-btn" type="button" data-menu aria-expanded="false" aria-controls="site-nav">Menu</button>
       <nav id="site-nav" class="site-nav" aria-label="Primary">
         ${nav}
@@ -177,6 +186,16 @@ ${GA_TAG}
       </nav>
     </div>
   </header>
+  <dialog class="search-dialog" id="site-search" aria-label="Quick search">
+    <div class="search-box">
+      <div class="search-top">
+        <input type="search" id="search-input" placeholder="Try &quot;Texas&quot;, &quot;NYC&quot;, &quot;95000 CA&quot;, &quot;401k&quot;, or &quot;2027&quot;…" autocomplete="off" aria-label="Search LocalTakehome">
+        <button type="button" class="search-close" data-search-close aria-label="Close search">Esc</button>
+      </div>
+      <div class="search-results" id="search-results" role="listbox"></div>
+      <p class="search-foot">Jump to any state, city, calculator, guide, or type a salary + state (like <code>85000 TX</code>).</p>
+    </div>
+  </dialog>
   <main id="main">
 ${page.trail?.length ? `<div class="wrap">${breadcrumbs(page.trail)}</div>` : ""}
 ${page.body}
@@ -186,7 +205,7 @@ ${page.body}
     <div class="wrap">
       <div class="footer-cols">
         <div><h2>Calculators</h2><a href="/">Paycheck calculator</a><a href="/hourly-paycheck-calculator/">Hourly pay</a><a href="/salary-to-hourly/">Salary to hourly</a><a href="/take-home-to-salary/">Salary needed</a><a href="/compare/">Compare two offers</a><a href="/raise-calculator/">Raise</a><a href="/bonus-calculator/">Bonus</a></div>
-        <div><h2>More tools</h2><a href="/overtime-calculator/">Overtime</a><a href="/no-tax-on-tips-calculator/">Tips</a><a href="/401k-calculator/">401(k)</a><a href="/w4-calculator/">W-4</a><a href="/contractor-vs-w2/">Contractor or employee</a><a href="/employer-cost-calculator/">Employer cost</a><a href="/embed/">Add it to your site</a></div>
+        <div><h2>More tools</h2><a href="/overtime-calculator/">Overtime</a><a href="/no-tax-on-tips-calculator/">Tips</a><a href="/401k-calculator/">401(k)</a><a href="/w4-calculator/">W-4</a><a href="/contractor-vs-w2/">Contractor or employee</a><a href="/quarterly-tax-calculator/">Quarterly 1099 tax</a><a href="/employer-cost-calculator/">Employer cost</a><a href="/embed/">Add it to your site</a></div>
         <div><h2>By place</h2><a href="/states/">All 50 states and D.C.</a><a href="/cities/">Cities</a><a href="/local-taxes/">City and county taxes</a><a href="/map/">Take-home pay by state</a><a href="/salary/">Salaries after tax</a><a href="/hourly/">Hourly wages after tax</a></div>
         <div><h2>About</h2><a href="/guides/">Guides</a><a href="/methodology/">How it works</a><a href="/methodology/#sources">Sources</a><a href="/updates/">Updates and corrections</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></div>
       </div>

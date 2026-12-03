@@ -41,7 +41,7 @@ test("the build succeeds and is repeatable byte for byte", () => {
 });
 
 test("every address the site has ever published still exists", () => {
-  const paths = readFileSync(join(root, "tests", "fixtures", "legacy-paths.txt"), "utf8").trim().split("\n");
+  const paths = readFileSync(join(root, "tests", "fixtures", "legacy-paths.txt"), "utf8").trim().split(/\r?\n/);
   assert.ok(paths.length >= 82);
   for (const path of paths) {
     const file = path.endsWith(".html") ? join(out, path) : join(out, path, "index.html");
@@ -69,7 +69,7 @@ test("every page starts <head> with the privacy-safe Google Analytics tag, and o
   assert.ok(files.length > 800);
   for (const file of files) {
     const html = readFileSync(file, "utf8");
-    const is404 = file.endsWith("/404.html");
+    const is404 = file.replace(/\\/g, "/").endsWith("/404.html");
     assert.ok(html.includes('<head>\n<!-- Google tag (gtag.js) -->\n<script async src="https://www.googletagmanager.com/gtag/js?id=G-S9BK9NYDGC"></script>'), `${file}: analytics tag is not first in head`);
     assert.ok(html.includes("gtag('config', 'G-S9BK9NYDGC', { page_location: location.origin + location.pathname, page_referrer: document.referrer.split('?')[0] });"), `${file}: analytics tag is not the privacy-safe one`);
     if (is404) {

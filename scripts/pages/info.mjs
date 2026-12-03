@@ -236,7 +236,17 @@ function updates(ctx) {
     body: `<div class="wrap page prose">
     <header class="mast"><p class="kicker">Updates</p><h1>Updates and corrections</h1>
     <p class="lede">Tax rates change, and mistakes get found. Every change to the figures on this site is listed here.</p></header>
-    <h2>${ctx.verifiedLong}</h2>
+    <h2>December 3, 2026</h2>
+    <p>Tax-year verification pass, official 2027 IRS/SSA reference guides, and interactive calculator upgrades.</p>
+    <ul>
+      <li><strong>Arizona:</strong> Updated 2026 standard deductions to the SB 1861 federal-conformed amounts ($16,100 single, $24,150 head of household, $32,200 married filing jointly).</li>
+      <li><strong>Vermont:</strong> Upgraded from estimated to official using the Vermont Department of Taxes' 2026 Schedule Z head-of-household brackets and $11,800 standard deduction.</li>
+      <li><strong>Nebraska:</strong> Upgraded from estimated to official with the confirmed 2026 head-of-household 4.55% bracket ($39,620) and $12,950 standard deduction.</li>
+      <li><strong>Colorado, Oregon &amp; South Carolina:</strong> Clarified state notes for 2026 conformity, Oregon's confirmed $4,685 head-of-household standard deduction, and South Carolina Act 110 dependent exemptions.</li>
+      <li><strong>2027 IRS &amp; SSA preview guides:</strong> Added guides covering IRS Rev. Proc. 2026-35 (2027 brackets and standard deductions), Rev. Proc. 2026-24 (2027 HSA limits), 2027 401(k)/FSA limits, and the $192,300 Social Security wage base, plus the 2026 SECURE 2.0 mandatory Roth catch-up rule.</li>
+      <li><strong>New features:</strong> Added the <a href="/quarterly-tax-calculator/">Quarterly 1099 Estimated Tax Calculator</a>, visual federal tax bracket ladder, 50/30/20 take-home budget snapshot, Social Security cap-out month predictor, instant site search, and an interactive embed builder.</li>
+    </ul>
+    <h2>October 11, 2026</h2>
     <p>A full review of every state against official state sources, and a rebuilt calculator.</p>
     <h3>Added</h3>
     <ul>
@@ -266,19 +276,34 @@ function embed(ctx) {
 <p style="font-size:14px">Paycheck calculator by <a href="${SITE.origin}/">LocalTakehome</a></p>`;
   const stateCode = `<iframe title="Texas paycheck calculator" src="${SITE.origin}/texas-paycheck-calculator/?embed=1" width="100%" height="1900" style="border:0;max-width:1100px" loading="lazy"></iframe>
 <p style="font-size:14px">Texas paycheck calculator by <a href="${SITE.origin}/texas-paycheck-calculator/">LocalTakehome</a></p>`;
+  const embedOptions = [
+    `<option value="/paycheck-calculator/">Full U.S. paycheck calculator</option>`,
+    `<option value="/hourly-paycheck-calculator/">Hourly paycheck calculator</option>`,
+    `<option value="/new-york-city-paycheck-calculator/">New York City paycheck calculator</option>`,
+    `<option value="/philadelphia-paycheck-calculator/">Philadelphia paycheck calculator</option>`,
+    ...ctx.states.map((s) => `<option value="${statePath(s)}">${esc(s.name)} paycheck calculator</option>`),
+  ].join("");
   return {
     path: "/embed/",
     title: "Add the Paycheck Calculator to Your Website | LocalTakehome",
-    description: "Free embed code for the LocalTakehome 2026 paycheck calculator. Paste it into any web page, HR portal or blog post.",
+    description: "Free interactive embed builder for the LocalTakehome 2026 paycheck calculator. Customize state, city, default salary and height, then copy the code.",
     trail: [{ label: "Add it to your site" }],
     body: `<div class="wrap page prose">
     <header class="mast"><p class="kicker">Free to use</p><h1>Add the calculator to your site</h1>
-    <p class="lede">Paste the code below into any web page: a benefits portal, an HR handbook, a personal finance blog, a job board. It is free, has no sign-up, and your visitors' numbers never leave their browser.</p></header>
-    <h2>The full calculator</h2>
-    <div class="embed-code"><pre><code id="embed-main">${esc(code)}</code></pre><p><button type="button" class="btn ghost small" data-copy="#embed-main">Copy the code</button> <a href="/paycheck-calculator/?embed=1">See how it looks</a></p></div>
-    <h2>Starting in one state or city</h2>
-    <p>Any state or city page can be embedded the same way: add <code>?embed=1</code> to its address. For example, for Texas:</p>
-    <div class="embed-code"><pre><code id="embed-state">${esc(stateCode)}</code></pre><p><button type="button" class="btn ghost small" data-copy="#embed-state">Copy the code</button></p></div>
+    <p class="lede">Customize and paste the code below into any web page: a benefits portal, an HR handbook, a personal finance blog, or a job board. It is free, has no sign-up, and your visitors' numbers never leave their browser.</p></header>
+    <h2>Interactive embed builder</h2>
+    <form class="embed-builder" data-embed-builder>
+      <div class="grid-3">
+        <label class="field"><span class="label">Calculator / location</span><select name="path">${embedOptions}</select></label>
+        <label class="field"><span class="label">Default salary (optional)</span><span class="control"><span class="affix">$</span><input name="pay" inputmode="numeric" placeholder="85000"></span></label>
+        <label class="field"><span class="label">Height (px)</span><span class="control"><input name="height" inputmode="numeric" value="1650"></span></label>
+      </div>
+    </form>
+    <div class="embed-code"><pre><code id="embed-custom">${esc(code)}</code></pre><p><button type="button" class="btn solid small" data-copy="#embed-custom">Copy custom code</button> <button type="button" class="btn ghost small" data-embed-preview>Load live preview</button> <a id="embed-preview-link" href="/paycheck-calculator/?embed=1" target="_blank" rel="noopener">Open in new tab</a></p></div>
+    <iframe id="embed-preview-frame" title="Live embed preview" width="100%" height="720" style="border:1px solid var(--rule-strong);border-radius:16px;background:var(--surface)" hidden></iframe>
+    <h2>Ready-to-paste examples</h2>
+    <p>The full calculator or any single state or city page can be embedded by adding <code>?embed=1</code> to its address:</p>
+    <div class="embed-code"><pre><code id="embed-state">${esc(stateCode)}</code></pre><p><button type="button" class="btn ghost small" data-copy="#embed-state">Copy Texas example</button></p></div>
     <p>State pages: ${ctx.states.map((state) => `<a href="${statePath(state)}">${esc(state.name)}</a>`).join(", ")}.</p>
     <h2>Good to know</h2>
     <ul>

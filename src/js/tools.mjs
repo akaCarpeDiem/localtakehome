@@ -495,7 +495,61 @@ const rank = {
   },
 };
 
-export const TOOLS = { compare, bonus, overtime, tips, raise, "401k": k401, employer, contractor, reverse, convert, rank };
+/* ───────────── quarterly 1099 estimated taxes ───────────── */
+
+const quarterly = {
+  defaults: { gross: "100000", exp: "15000", state: "TX", local: "", status: "single", kids: "" },
+  form(tables, v) {
+    return `<div class="grid-2">${money("gross", "1099 revenue this year", v.gross, { suffix: "a year", big: true })}${money("exp", "Business expenses", v.exp, { suffix: "a year", big: true })}</div>
+      <div class="grid-4">${stateField(tables, "state", v.state)}${localField(tables, "state", "local", v.state, v.local)}${statusField(v.status)}${number("kids", "Children under 17", v.kids)}</div>`;
+  },
+  out(tables, v) {
+    const gross = num(v.gross);
+    const expenses = num(v.exp);
+    const profit = Math.max(0, gross - expenses);
+    const r = calculateTakeHome(
+      input(
+        { ...v, salary: String(gross) },
+        { employment: "contractor", businessExpensesAnnual: expenses },
+      ),
+      tables,
+    );
+    const fedAnnual = r.annual.federalIncome + fica(r);
+    const stateLocalAnnual = r.annual.stateIncome + r.annual.local;
+    const totalTax = fedAnnual + stateLocalAnnual;
+    const qFed = fedAnnual / 4;
+    const qState = stateLocalAnnual / 4;
+    const qTotal = totalTax / 4;
+    const setAsidePct = profit > 0 ? totalTax / profit : 0;
+    const rows = [
+      ["Q1 (Jan 1 – Mar 31)", "April 15, 2026"],
+      ["Q2 (Apr 1 – May 31)", "June 15, 2026"],
+      ["Q3 (Jun 1 – Aug 31)", "September 15, 2026"],
+      ["Q4 (Sep 1 – Dec 31)", "January 15, 2027"],
+    ]
+      .map(([q, due]) => `<tr><th scope="row">${q}</th><td>${due}</td><td class="num">${usd0(qFed)}</td>${stateLocalAnnual > 0.5 ? `<td class="num">${usd0(qState)}</td>` : ""}<td class="num strong">${usd0(qTotal)}</td></tr>`)
+      .join("");
+    return `<p class="answer">Set aside <strong>${usd0(qTotal)} per quarter</strong> (${pct(setAsidePct, 1)} of net profit) to cover 2026 federal, self-employment${stateLocalAnnual > 0.5 ? ` and ${esc(r.state?.name || "state")}` : ""} taxes.</p>
+      <div class="figures">
+        ${figure("Quarterly payment (each)", usd0(qTotal), `${usd0(qFed)} federal + SE${qState > 0.5 ? ` · ${usd0(qState)} state/local` : ""}`, "pos")}
+        ${figure("Recommended tax set-aside", pct(setAsidePct, 1), `${usd0(totalTax / 12)} a month from ${usd0(profit)} profit`)}
+        ${figure("Annual take-home after tax", usd0(r.annual.net), `${usd0(r.annual.net / 12)} a month kept`)}
+      </div>
+      <div class="table-wrap"><table>
+        <caption>2026 IRS Form 1040-ES quarterly schedule (equal installments)</caption>
+        <thead><tr><th scope="col">Quarter</th><th scope="col">Due date</th><th scope="col" class="num">Federal + SE tax</th>${stateLocalAnnual > 0.5 ? `<th scope="col" class="num">${esc(r.state?.name || "State")}${r.annual.local > 0.5 ? " + local" : ""}</th>` : ""}<th scope="col" class="num">Total due</th></tr></thead>
+        <tbody>${rows}
+          <tr class="sum"><th scope="row">Full year total</th><td></td><td class="num">${usd0(fedAnnual)}</td>${stateLocalAnnual > 0.5 ? `<td class="num">${usd0(stateLocalAnnual)}</td>` : ""}<td class="num">${usd0(totalTax)}</td></tr>
+        </tbody>
+      </table></div>
+      <p>${calcLink({ pay: Math.round(gross), state: v.state, local: v.local, status: v.status, emp: "contractor", exp: Math.round(expenses) }, "Open this 1099 estimate in the full calculator")} · <a class="more-link" href="/contractor-vs-w2/">Compare 1099 vs. W-2</a></p>
+      ${renderLines(r)}
+      ${renderMath(r)}
+      ${fine()}`;
+  },
+};
+
+export const TOOLS = { compare, bonus, overtime, tips, raise, "401k": k401, employer, contractor, quarterly, reverse, convert, rank };
 
 /** Default values for a tool, with any link parameters applied. */
 export function toolValues(id, q) {

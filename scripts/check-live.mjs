@@ -72,7 +72,7 @@ const ads = await get("/ads.txt");
 report(ads.status === 200 && ads.text.includes("google.com, pub-4059575347806121, DIRECT, f08c47fec0942fa0"), "ads.txt");
 const sitemap = await get("/sitemap.xml");
 const count = (sitemap.text.match(/<loc>/g) || []).length;
-report(sitemap.status === 200 && count > 800, "sitemap.xml", `${count} addresses`);
+report(sitemap.status === 200 && count > 500, "sitemap.xml", `${count} addresses`);
 report((await get("/robots.txt")).status === 200, "robots.txt");
 report((await get("/og.png")).status === 200, "sharing image");
 report((await get("/fonts/source-serif-4-600.woff2")).status === 200, "font file");

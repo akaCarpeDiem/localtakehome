@@ -1,0 +1,89 @@
+{
+ "taxYear": 2027,
+ "jurisdictionId": "US-2027",
+ "name": "United States federal income tax and FICA (2027)",
+ "lastVerified": "2026-12-03",
+ "standardDeduction": {
+  "single": 16600,
+  "mfs": 16600,
+  "mfj": 33200,
+  "hoh": 24925
+ },
+ "brackets": {
+  "single": [
+   { "over": 0, "rate": 0.1 },
+   { "over": 12800, "rate": 0.12 },
+   { "over": 52025, "rate": 0.22 },
+   { "over": 109125, "rate": 0.24 },
+   { "over": 208325, "rate": 0.32 },
+   { "over": 264550, "rate": 0.35 },
+   { "over": 661375, "rate": 0.37 }
+  ],
+  "mfj": [
+   { "over": 0, "rate": 0.1 },
+   { "over": 25600, "rate": 0.12 },
+   { "over": 104050, "rate": 0.22 },
+   { "over": 218250, "rate": 0.24 },
+   { "over": 416650, "rate": 0.32 },
+   { "over": 529100, "rate": 0.35 },
+   { "over": 793650, "rate": 0.37 }
+  ],
+  "mfs": [
+   { "over": 0, "rate": 0.1 },
+   { "over": 12800, "rate": 0.12 },
+   { "over": 52025, "rate": 0.22 },
+   { "over": 109125, "rate": 0.24 },
+   { "over": 208325, "rate": 0.32 },
+   { "over": 264550, "rate": 0.35 },
+   { "over": 396825, "rate": 0.37 }
+  ],
+  "hoh": [
+   { "over": 0, "rate": 0.1 },
+   { "over": 18250, "rate": 0.12 },
+   { "over": 69650, "rate": 0.22 },
+   { "over": 109100, "rate": 0.24 },
+   { "over": 208300, "rate": 0.32 },
+   { "over": 264550, "rate": 0.35 },
+   { "over": 661375, "rate": 0.37 }
+  ]
+ },
+ "limits": {
+  "electiveDeferral401k": 25500,
+  "catchUp401k": 8500,
+  "catchUp401kAge60to63": 11750,
+  "definedContributionTotal": 75000,
+  "ira": 7500,
+  "iraCatchUp": 1100,
+  "hsaSelfOnly": 4500,
+  "hsaFamily": 9000,
+  "hsaCatchUp": 1000,
+  "healthFsa": 3500,
+  "healthFsaCarryover": 700,
+  "rothCatchUpWageThreshold": 150000
+ },
+ "fica": {
+  "socialSecurityWageBase": 192300,
+  "socialSecurityEmployeeRate": 0.062,
+  "socialSecurityEmployeeMax": 11922.6,
+  "medicareEmployeeRate": 0.0145,
+  "additionalMedicareRate": 0.009
+ },
+ "sources": [
+  {
+   "name": "IRS newsroom, tax year 2027 inflation adjustments (Rev. Proc. 2026-35)",
+   "url": "https://www.irs.gov/newsroom"
+  },
+  {
+   "name": "IRS, 2027 HSA and HDHP limits (Rev. Proc. 2026-24)",
+   "url": "https://www.irs.gov/publications/p969"
+  },
+  {
+   "name": "IRS, 2027 retirement plan contribution limits",
+   "url": "https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-401k-and-profit-sharing-plan-contribution-limits"
+  },
+  {
+   "name": "Social Security Administration, Contribution and Benefit Base (2027)",
+   "url": "https://www.ssa.gov/oact/cola/cbb.html"
+  }
+ ]
+}

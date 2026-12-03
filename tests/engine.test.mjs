@@ -203,7 +203,7 @@ test("flat-rate states", () => {
   near(stateTax("GA", 60000), 2245.5); // (60,000 - 15,000) x 4.99%
   near(stateTax("CO", 60000), (60000 - 16100) * 0.044);
   near(stateTax("MA", 60000), (60000 - 4400) * 0.05);
-  near(stateTax("AZ", 60000), (60000 - 15750) * 0.025);
+  near(stateTax("AZ", 60000), (60000 - 16100) * 0.025);
   near(stateTax("LA", 60000), (60000 - 12875) * 0.03);
 });
 
@@ -344,8 +344,21 @@ test("New Mexico: dependent deduction skips the first dependent", () => {
 
 test("Arizona follows the federal overtime deduction", () => {
   const r = calc({ payType: "hourly", hourlyRate: 30, hoursPerWeek: 40, overtimeHoursPerWeek: 5, state: "AZ" });
-  near(r.annual.stateTaxable, 74100 - 15750 - 3900);
-  near(r.annual.stateIncome, 1361.25);
+  near(r.annual.stateTaxable, 74100 - 16100 - 3900);
+  near(r.annual.stateIncome, 1352.5);
+});
+
+test("Vermont 2026 head-of-household schedule Z and $11,800 standard deduction", () => {
+  // 110,000 - 11,800 SD - 5,400 exemption = 92,800 taxable.
+  // 3.35% x 68,000 = 2,278.00; 6.60% x (92,800 - 68,000) = 1,636.80 -> 3,914.80.
+  near(stateTax("VT", 110000, { filingStatus: "hoh" }), 3914.8);
+});
+
+test("Nebraska 2026 head-of-household schedule and $176 credit", () => {
+  // 80,000 - 12,950 SD = 67,050 taxable.
+  // 2.46% x 7,700 = 189.42; 3.51% x (39,620 - 7,700) = 1,120.392; 4.55% x (67,050 - 39,620) = 1,248.065.
+  // Sum = 2,557.877, less $176 credit = 2,381.88.
+  near(stateTax("NE", 80000, { filingStatus: "hoh" }), 2381.88, 0.02);
 });
 
 test("states that follow the federal tips and overtime deductions", () => {
@@ -611,7 +624,7 @@ test("the result carries the math, sources and plain flags", () => {
   assert.ok(r.sources.every((src) => src.name));
   near(r.keepPer100, (r.annual.net / 85000) * 100);
   assert.equal(r.dataGaps.stateEstimated, false);
-  const est = calc({ grossAnnual: 85000, state: "VT" });
+  const est = calc({ grossAnnual: 85000, state: "UT" });
   assert.equal(est.dataGaps.stateEstimated, true);
   assert.ok(est.warnings.some((w) => /estimated/.test(w)));
 });

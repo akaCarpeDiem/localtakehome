@@ -48,10 +48,14 @@ if (errors.length) {
 }
 const ctx = makeContext(tables);
 
-/* 2. clean output, copy static files */
+/* 2. clean output, copy static files (skip oversized master source PNGs unused in HTML) */
 rmSync(join(ROOT, "build"), { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-cpSync(join(SRC, "static"), OUT, { recursive: true });
+const SKIP_STATIC = new Set(["localtakehome-lockup.png", "localtakehome-emblem.png"]);
+cpSync(join(SRC, "static"), OUT, {
+  recursive: true,
+  filter: (src) => !SKIP_STATIC.has(src.split(/[\\/]/).at(-1)),
+});
 
 /* 3. scripts: one folder named after the content, so browsers can cache it for good */
 const browserTables = slim(tables, new Set(["notes", "changed", "localPossible", "sourcesOverview", "reciprocityNote", "jurisdictionId"]));
@@ -62,11 +66,16 @@ const jsDir = `/js/${hash(Object.entries(scripts).map(([name, text]) => name + t
 for (const [name, text] of Object.entries(scripts)) write(`${jsDir}/${name}`, text);
 
 /* 4. styles */
-const css = readFileSync(join(SRC, "css", "site.css"), "utf8");
-if (/fraunces/i.test(css)) {
+const rawCss = readFileSync(join(SRC, "css", "site.css"), "utf8");
+if (/fraunces/i.test(rawCss)) {
   console.error("build: Fraunces must not appear in the stylesheet (the display serif is Source Serif 4).");
   process.exit(1);
 }
+const css = rawCss
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/\r?\n+/g, "\n")
+  .replace(/^\s+/gm, "")
+  .trim();
 const cssPath = `/css/site.${hash(css)}.css`;
 write(cssPath, css);
 
@@ -88,12 +97,28 @@ for (const page of pages) {
   write(page.path.endsWith("/") ? `${page.path}index.html` : page.path, html);
 }
 
-/* 6. sitemap */
+/* 6. sitemap + lightweight search index */
 const urls = pages
   .filter((page) => !page.noindex && page.path !== "/404.html")
-  .map((page) => `  <url><loc>${SITE.origin}${page.path}</loc><lastmod>${ctx.verified}</lastmod></url>`)
+  .map((page) => `  <url><loc>${SITE.origin}${page.path}</loc><lastmod>${page.lastmod || ctx.verified}</lastmod></url>`)
   .join("\n");
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+
+const searchItems = [];
+for (const page of pages) {
+  if (page.noindex || page.path === "/404.html" || page.path.startsWith("/salary/") || page.path.startsWith("/hourly/")) continue;
+  const kind = page.path.startsWith("/guides/") && page.path !== "/guides/"
+    ? "Guide"
+    : page.path.endsWith("-paycheck-calculator/")
+      ? (page.trail?.length === 3 ? "City" : "State")
+      : page.kind === "tool" || page.kind === "calculator"
+        ? "Calculator"
+        : "Page";
+  const label = (page.h1 || page.title || "").replace(/ \| LocalTakehome$/, "").trim();
+  if (!label) continue;
+  searchItems.push({ t: label, u: page.path, k: kind, d: (page.description || "").slice(0, 110) });
+}
+write("search-index.json", JSON.stringify(searchItems));
 
 /* 7. checks on what was written */
 const problems = [];
@@ -115,7 +140,7 @@ const exists = (href) => {
 };
 for (const file of htmlFiles) {
   const html = readFileSync(file, "utf8");
-  const rel = file.slice(OUT.length);
+  const rel = file.slice(OUT.length).replace(/\\/g, "/");
   if (!html.includes(GA_START)) problems.push(`${rel}: the Google Analytics tag is not the first thing in <head>`);
   if (html.split("googletagmanager.com/gtag/js").length !== 2) problems.push(`${rel}: the Google Analytics tag must appear exactly once`);
   if (!html.includes("page_location: location.origin + location.pathname, page_referrer: document.referrer.split('?')[0]")) problems.push(`${rel}: the Google Analytics tag is not the privacy-safe version`);

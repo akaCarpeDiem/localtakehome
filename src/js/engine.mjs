@@ -411,7 +411,22 @@ function federalTaxDetail(federalWages, input, federal, extraDeduction, credit) 
   const beforeCredit = bracketTax(taxable, brackets);
   const credits = credit + input.w4.dependentsCredit;
   const tax = Math.max(0, beforeCredit - credits);
-  return { tax, taxable, beforeCredit, creditsUsed: Math.min(beforeCredit, credits), standardDeductionUsed: std, multiple, marginal: marginalRate(taxable, brackets) };
+  const slices = [];
+  let nextThreshold = null;
+  let nextRate = null;
+  for (let i = 0; i < brackets.length; i++) {
+    const start = brackets[i].over;
+    const end = brackets[i + 1]?.over ?? Infinity;
+    if (taxable > start) {
+      const amount = Math.min(taxable, end) - start;
+      slices.push({ rate: brackets[i].rate, over: start, nextOver: end === Infinity ? null : end, amount: money(amount), tax: money(amount * brackets[i].rate) });
+      if (taxable < end && brackets[i + 1]) {
+        nextThreshold = end;
+        nextRate = brackets[i + 1].rate;
+      }
+    }
+  }
+  return { tax, taxable, beforeCredit, creditsUsed: Math.min(beforeCredit, credits), standardDeductionUsed: std, multiple, marginal: marginalRate(taxable, brackets), ladder: { taxable: money(taxable), slices, nextThreshold, nextRate } };
 }
 
 /* ───────────────────────────── states ───────────────────────────── */
@@ -1313,6 +1328,17 @@ export function calculateTakeHome(raw, tables) {
     { label: "Federal income tax", amount: federalIncome, total: true },
   ];
 
+  const ssWageBase = fica.socialSecurity.wageBase;
+  const ssCapInfo =
+    !contractor && ficaWages > ssWageBase && periods > 0
+      ? {
+          wageBase: ssWageBase,
+          periodNumber: Math.min(periods, Math.ceil(ssWageBase / (ficaWages / periods))),
+          periods,
+          perCheckBoost: money((ficaWages / periods) * fica.socialSecurity.employeeRate),
+        }
+      : null;
+
   return {
     input,
     periods,
@@ -1329,6 +1355,8 @@ export function calculateTakeHome(raw, tables) {
     keepPer100,
     effectiveTaxRate,
     federalMarginalRate: federalDetail.marginal,
+    federalLadder: federalDetail.ladder,
+    ssCapInfo,
     quarterlySetAside,
     notes,
     warnings,

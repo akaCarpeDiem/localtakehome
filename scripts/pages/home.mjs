@@ -28,8 +28,31 @@ export function homePages(ctx) {
   const tools = TOOL_LINKS.map((item) => ({ href: item.href, label: item.label, blurb: item.blurb }));
   const popularStates = ["CA", "TX", "FL", "NY", "PA", "IL", "OH", "GA", "NC", "MI", "NJ", "VA", "WA", "AZ", "MA"].map((id) => ({ href: statePath(ctx.byId[id]), label: ctx.byId[id].name }));
   const salaries = [40000, 50000, 60000, 75000, 100000, 150000].map((amount) => ({ href: salaryPath(amount), label: `${usd0(amount)} after taxes` }));
-  const single = fed.brackets.single;
+  const popularComparisons = [
+    { href: "/compare/?a.state=CA&b.state=TX&salary=120000", label: "California vs. Texas", blurb: "See how much no state tax saves on $120k" },
+    { href: "/compare/?a.state=NY&a.local=nyc&b.state=FL&salary=120000", label: "NYC vs. Florida", blurb: "State + city tax vs. zero income tax" },
+    { href: "/compare/?a.state=NY&a.local=nyc&b.state=NJ&salary=120000", label: "NYC vs. New Jersey", blurb: "Across the Hudson on the same salary" },
+    { href: "/compare/?a.state=OR&a.local=portland-multnomah&b.state=WA&salary=110000", label: "Portland vs. Seattle", blurb: "Oregon income tax vs. Washington payroll premiums" },
+    { href: "/compare/?a.state=PA&a.local=philadelphia&b.state=PA&b.local=pittsburgh&salary=85000", label: "Philadelphia vs. Pittsburgh", blurb: "Wage tax vs. earned income tax" },
+    { href: "/compare/?a.state=IL&b.state=TX&salary=100000", label: "Chicago vs. Austin", blurb: "4.95% Illinois flat tax vs. Texas" },
+  ];
+  const paycheckFaqs = [
+    ["How does pay frequency affect taxes on each paycheck?", "Your total annual tax is the same whether you are paid weekly, biweekly, semimonthly or monthly. Only the size of each slice changes: biweekly divides the year by 26, while semimonthly divides by 24, so semimonthly checks are 8.3% larger each payday."],
+    ["Which paycheck deductions come out before taxes?", "Employer-sponsored health, dental and vision premiums, HSA, health FSA and commuter benefits come out before federal income tax AND before Social Security and Medicare. Traditional 401(k)/403(b)/TSP contributions lower federal (and most state) income tax, but not Social Security or Medicare."],
+    ["Why does my actual pay stub differ slightly from an estimate?", "Employers use per-paycheck IRS Publication 15-T withholding tables, which round each check and may not reflect mid-year raises, supplemental bonus rates, or pre-2020 W-4 allowances. Over a full year on steady pay, the totals match closely."],
+    ["How do I check my 2027 paycheck changes?", `For 2027, the IRS raised the standard deduction to ${usd0(ctx.federal2027.standardDeduction.single)} single (${usd0(ctx.federal2027.standardDeduction.mfj)} joint) and the 401(k) limit to ${usd0(ctx.federal2027.limits.electiveDeferral401k)}, while Social Security rises to ${usd0(ctx.federal2027.fica.socialSecurityWageBase)}. See our <a href="/guides/federal-tax-brackets-2027/">2027 federal tax guide</a>.`],
+  ];
+  const pFreqs = [
+    ["Weekly", "weekly", 52],
+    ["Biweekly (every 2 weeks)", "biweekly", 26],
+    ["Semimonthly (twice a month)", "semimonthly", 24],
+    ["Monthly", "monthly", 12],
+  ].map(([name, frequency, count]) => {
+    const r = run({ grossAnnual: 75000, state: "TX", frequency });
+    return `<tr><th scope="row">${name}</th><td class="num">${count}</td><td class="num">${usd(r.grossPeriod)}</td><td class="num">${usd(r.annual.taxes / count)}</td><td class="num strong">${usd(r.periodNet)}</td></tr>`;
+  }).join("");
 
+  const single = fed.brackets.single;
   /* Why a local calculator: the same salary in the same state, different places. */
   const range = (stateId, field = "residentRate") => {
     const vals = ctx.locals.filter((row) => row.state === stateId && typeof row[field] === "number").map((row) => row[field]);
@@ -127,6 +150,12 @@ export function homePages(ctx) {
         ${cardGrid(tools)}
       </section>
       <section>
+        <div class="section-head"><h2>Popular job-offer &amp; relocation comparisons</h2><a href="/compare/">Build your own comparison</a></div>
+        <p class="lede">Compare two cities or states side by side before accepting an offer or planning a move.</p>
+        ${cardGrid(popularComparisons)}
+        <div class="callout"><p><strong>Planning for 2027?</strong> The IRS and SSA have released official 2027 numbers: the standard deduction rises to ${usd0(ctx.federal2027.standardDeduction.single)} single (${usd0(ctx.federal2027.standardDeduction.mfj)} joint), the 401(k) limit increases to ${usd0(ctx.federal2027.limits.electiveDeferral401k)}, and the Social Security wage cap moves to ${usd0(ctx.federal2027.fica.socialSecurityWageBase)}. Read our <a href="/guides/federal-tax-brackets-2027/">2027 federal tax brackets guide</a> and <a href="/guides/401k-and-hsa-limits-2027/">2027 401(k) &amp; HSA limits</a>.</p></div>
+      </section>
+      <section>
         <div class="section-head"><h2>Take-home pay by state</h2><a href="/map/">Rank all states for your salary</a></div>
         <p class="lede">The same ${usd0(85000)} salary leaves very different amounts depending on the state. Darker states keep more.</p>
         ${TOOLS.rank.out(tables, { salary: "85000", status: "single", kids: "" }).match(/<div class="tilemap"[\s\S]*?<\/p>/)[0]}
@@ -147,21 +176,38 @@ export function homePages(ctx) {
   const paycheck = {
     path: "/paycheck-calculator/",
     kind: "calculator",
-    title: "U.S. Paycheck Calculator 2026 | LocalTakehome",
-    description: "Work out a 2026 paycheck for any U.S. state: federal income tax, Social Security, Medicare, state and local tax, 401(k) and benefits, line by line.",
+    title: "U.S. Paycheck Calculator 2026: Pay Stub & Withholding Breakdown",
+    description: "Work out a 2026 paycheck for any U.S. state and city: weekly, biweekly, semimonthly or monthly paychecks with federal, FICA, state, local and pre-tax deductions.",
     h1: "Paycheck calculator",
     trail: [{ label: "Paycheck calculator" }],
+    ld: [faqLd(paycheckFaqs)],
     body: `<div class="wrap page">
     <header class="mast">
-      <p class="kicker">Tax year 2026</p>
+      <p class="kicker">Tax year 2026 · Pay-period &amp; withholding breakdown</p>
       <h1>Paycheck calculator</h1>
-      <p class="lede">One paycheck, line by line: what you earn, what each tax takes, and what reaches your bank account.</p>
+      <p class="lede">One paycheck, line by line: what you earn, what order each deduction comes out in, and what lands in your bank account on weekly, biweekly, semimonthly or monthly schedules.</p>
     </header>
     ${calculatorBlock(ctx, {}, { examples: false })}
-    <div class="below prose">
-      <h2>What each line on a paycheck means</h2>
-      <p><strong>Gross pay</strong> is what you earn before anything is taken out. <strong>Before-tax deductions</strong> such as a 401(k) or health premium come off first and lower some taxes. <strong>Federal income tax</strong> depends on your filing status and the year's income. <strong>Social Security and Medicare</strong> are flat percentages. <strong>State and local taxes</strong> depend on where you live. What is left is your <strong>take-home pay</strong>.</p>
-      <p>The <a href="/guides/how-to-read-a-pay-stub/">pay stub guide</a> goes through a real stub one line at a time, and each <a href="/states/">state page</a> lists that state's rates.</p>
+    <div class="below">
+      <section class="prose wide">
+        <div class="prose">
+          <h2>How pay frequency changes each paycheck</h2>
+          <p>A ${usd0(75000)} salary produces the exact same annual take-home pay on every pay schedule, but the per-check deposit changes depending on how many paydays fall in the year. Below is a single filer earning ${usd0(75000)} in a no-income-tax state:</p>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Pay schedule</th><th scope="col" class="num">Checks / year</th><th scope="col" class="num">Gross per check</th><th scope="col" class="num">Taxes per check</th><th scope="col" class="num">Take-home per check</th></tr></thead><tbody>${pFreqs}</tbody></table></div>
+        <div class="prose">
+          <h2>The exact order deductions come off your pay stub</h2>
+          <ol>
+            <li><strong>Gross pay:</strong> your base salary for the period (or regular + overtime hours), plus bonuses, commissions and reported tips.</li>
+            <li><strong>Section 125 pre-tax benefits:</strong> health, dental and vision premiums, HSA, health FSA and commuter benefits come out first—lowering federal income tax, most state taxes, and Social Security &amp; Medicare.</li>
+            <li><strong>Pre-tax retirement (401(k), 403(b), 457, TSP):</strong> lowers federal income tax and state income tax (except Pennsylvania), while Social Security and Medicare still apply to full pay.</li>
+            <li><strong>Federal, FICA, state and local taxes:</strong> calculated on their respective taxable wage bases, including state disability/paid-leave programs and any city or county wage tax.</li>
+            <li><strong>After-tax deductions:</strong> Roth 401(k), union dues, life insurance add-ons or garnishments come out last, leaving your <strong>net take-home pay</strong>.</li>
+          </ol>
+          <p>For a real annotated example, see the <a href="/guides/how-to-read-a-pay-stub/">pay stub guide</a>. Want to tune your federal withholding? Try the <a href="/w4-calculator/">W-4 calculator</a> or check the <a href="/guides/pay-periods-2026/">2026 &amp; 2027 pay period calendar</a>.</p>
+        </div>
+      </section>
+      ${faqHTML(paycheckFaqs, "Paycheck & withholding questions")}
     </div>
   </div>`,
   };

@@ -1,32 +1,102 @@
 /** Guides. Every figure comes from the rate files or the engine. */
-import { faqHTML, faqLd } from "../lib/layout.mjs";
-import { bracketRows, cardGrid, esc, longDate, pct, rateLabel, sourcesList, statePath, tipsOvertimeSentence, topRate, usd, usd0 } from "../lib/shared.mjs";
+import { SITE, faqHTML, faqLd } from "../lib/layout.mjs";
+import { bracketRows, cardGrid, esc, longDate, pct, rateLabel, slugify, sourcesList, statePath, tipsOvertimeSentence, topRate, usd, usd0 } from "../lib/shared.mjs";
 import { renderLines } from "../../src/js/view.mjs";
 import { rankStates } from "../../src/js/tools.mjs";
 import { extraGuides } from "./guides-extra.mjs";
 
+function addHeadingIds(html) {
+  const toc = [];
+  const used = new Set();
+  const body = html.replace(/<h2(\s+[^>]*)?>([\s\S]*?)<\/h2>/g, (full, attrs = "", inner) => {
+    const plain = inner.replace(/<[^>]+>/g, "").trim();
+    const idMatch = /\bid="([^"]+)"/.exec(attrs || "");
+    let id = idMatch ? idMatch[1] : slugify(plain) || `section-${toc.length + 1}`;
+    let unique = id;
+    let n = 2;
+    while (used.has(unique)) unique = `${id}-${n++}`;
+    used.add(unique);
+    toc.push({ id: unique, label: plain });
+    if (idMatch) return full;
+    return `<h2 id="${unique}"${attrs || ""}>${inner}</h2>`;
+  });
+  return { body, toc };
+}
+
 function guide(ctx, def) {
+  const url = `${SITE.origin}/guides/${def.slug}/`;
+  const { body: numberedBody, toc } = addHeadingIds(def.body);
+  const ctaHref = def.ctaHref || "/";
+  const ctaLabel = def.ctaLabel || "Calculate your take-home pay";
+  const tocHTML = toc.length
+    ? `<nav class="toc-box" aria-label="On this page"><h2>On this page</h2><ol>${toc.map((item) => `<li><a href="#${esc(item.id)}">${esc(item.label)}</a></li>`).join("")}</ol></nav>`
+    : "";
+  const aside = `<aside class="guide-aside" aria-label="Guide tools and verification">
+      ${tocHTML}
+      <div class="aside-card">
+        <span class="trust-pill">Verified ${esc(ctx.verifiedLong)}</span>
+        <h2>Run your own numbers</h2>
+        <p>Every figure in this guide comes from the same 2026 &amp; 2027 tax tables powering our browser calculator. Nothing you enter is uploaded.</p>
+        <a class="btn solid small" href="${esc(ctaHref)}">${esc(ctaLabel)}</a>
+      </div>
+    </aside>`;
   return {
     path: `/guides/${def.slug}/`,
     section: "/guides/",
+    ogType: "article",
+    lastmod: def.lastmod || ctx.verified,
     title: def.title,
     description: def.description,
     trail: [{ label: "Guides", href: "/guides/" }, { label: def.crumb }],
-    ld: [faqLd(def.faqs || []), { "@context": "https://schema.org", "@type": "Article", headline: def.h1, description: def.description, dateModified: ctx.verified, author: { "@type": "Organization", name: "LocalTakehome" }, publisher: { "@type": "Organization", name: "LocalTakehome" } }],
+    ld: [
+      faqLd(def.faqs || []),
+      {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: def.h1,
+        description: def.description,
+        image: `${SITE.origin}/og.png`,
+        datePublished: def.published || "2026-10-11",
+        dateModified: def.lastmod || ctx.verified,
+        mainEntityOfPage: { "@type": "WebPage", "@id": url },
+        author: { "@type": "Organization", name: "LocalTakehome", url: `${SITE.origin}/about/` },
+        publisher: { "@type": "Organization", name: "LocalTakehome", logo: { "@type": "ImageObject", url: `${SITE.origin}/assets/icon-512.png` } },
+      },
+    ],
     card: { href: `/guides/${def.slug}/`, label: def.crumb, blurb: def.blurb },
-    body: `<div class="wrap page">
+    _raw: { def, numberedBody, aside },
+    body: "",
+  };
+}
+
+function finalizeGuide(ctx, item, allGuides) {
+  const { def, numberedBody, aside } = item._raw;
+  const idx = allGuides.indexOf(item);
+  const related = [];
+  for (let offset = 1; offset <= allGuides.length && related.length < 3; offset++) {
+    const cand = allGuides[(idx + offset) % allGuides.length];
+    if (cand && cand !== item) related.push(cand.card);
+  }
+  const kicker = def.kicker || "Guide · tax year 2026";
+  item.body = `<div class="wrap page">
     <header class="mast">
-      <p class="kicker">Guide · tax year 2026</p>
+      <p class="kicker">${esc(kicker)}</p>
       <h1>${def.h1}</h1>
       <p class="lede">${def.lede}</p>
-      <p class="updated">Figures checked against official sources on ${ctx.verifiedLong}.</p>
+      <p class="updated">Checked against official IRS and state sources on ${ctx.verifiedLong}. <a href="/about/#editorial-standards">Editorial standards</a></p>
     </header>
-    <div class="prose wide">${def.body}</div>
-    ${faqHTML(def.faqs || [])}
-    ${def.sources ? `<section class="prose"><h2>Sources</h2>${sourcesList(def.sources)}</section>` : ""}
-    <section class="prose"><p><a class="btn solid" href="/">Work out your own paycheck</a></p></section>
-  </div>`,
-  };
+    <div class="guide-layout">
+      <div class="guide-main">
+        <div class="prose wide">${numberedBody}</div>
+        ${faqHTML(def.faqs || [])}
+        ${def.sources ? `<section class="prose"><h2>Sources</h2>${sourcesList(def.sources)}</section>` : ""}
+        <section><h2>Related guides</h2>${cardGrid(related)}</section>
+      </div>
+      ${aside}
+    </div>
+  </div>`;
+  delete item._raw;
+  return item;
 }
 
 function payPeriods(year) {
@@ -365,11 +435,12 @@ export function guidePages(ctx) {
           <div class="prose">
           <h2>What they do to your paycheck</h2>
           <p><strong>Traditional 401(k)</strong> contributions come out before federal income tax and, in most states, state income tax. Social Security and Medicare are still charged on them.</p>
+          <p><strong>New for 2026 (SECURE 2.0 Roth catch-up rule):</strong> if you are 50 or older and earned more than ${usd0(L.rothCatchUpWageThreshold)} in prior-year FICA wages from your employer, any 401(k)/403(b)/457(b) catch-up contributions must go into a <strong>Roth (after-tax)</strong> account rather than pre-tax.</p>
           <p><strong>HSA and health FSA</strong> contributions made through your paycheck come out before federal income tax and before Social Security and Medicare, which makes them the most tax-efficient dollars on a pay stub. California and New Jersey still tax HSA contributions for state purposes.</p>
           <p><strong>Roth</strong> contributions come out after tax and do not change your paycheck's tax lines.</p>
           <h3>Example: maxing out a 401(k) on ${usd0(85000)}</h3>
           <p>Putting in the full ${usd0(L.electiveDeferral401k)} lowers federal income tax from ${usd0(r0.annual.federalIncome)} to ${usd0(rMax.annual.federalIncome)}, so take-home pay falls by ${usd0(r0.annual.net - rMax.annual.net)}, not by the full ${usd0(L.electiveDeferral401k)}. In a state with an income tax the saving is larger.</p>
-          <p><a class="btn ghost" href="/401k-calculator/">See it for your salary</a></p>
+          <p><a class="btn ghost" href="/401k-calculator/">See it for your salary</a> · <a href="/guides/401k-and-hsa-limits-2027/">See the 2027 contribution limits</a></p>
           </div>`,
         faqs: [
           ["What is the 401(k) limit for 2026?", `${usd0(L.electiveDeferral401k)} for employee contributions, plus ${usd0(L.catchUp401k)} if you are 50 or over (${usd0(L.catchUp401kAge60to63)} if you are 60 to 63 and your plan allows it).`],
@@ -498,7 +569,179 @@ export function guidePages(ctx) {
     );
   }
 
+  /* 12. 2027 federal tax brackets & paycheck changes */
+  {
+    const f27 = ctx.federal2027;
+    const tables27 = ["single", "mfj", "hoh", "mfs"]
+      .map((status) => `<div class="table-wrap"><table><caption>${statusLabel[status]}: 2027 standard deduction ${usd0(f27.standardDeduction[status])}</caption><thead><tr><th scope="col">Taxable income</th><th scope="col" class="num">Rate</th></tr></thead><tbody>${bracketRows(f27.brackets[status])}</tbody></table></div>`)
+      .join("");
+    const diffRows = [40000, 60000, 85000, 100000, 150000, 200000, 250000]
+      .map((salary) => {
+        const r26 = run({ grossAnnual: salary, state: "TX" });
+        const r27 = ctx.run2027Federal(salary, "single");
+        const fedSaved = r26.annual.federalIncome - r27.federalIncome;
+        const ssExtra = r27.socialSecurity - r26.annual.socialSecurity;
+        const netDelta = fedSaved - ssExtra;
+        return `<tr><th scope="row">${usd0(salary)}</th><td class="num">${usd0(r26.annual.federalIncome)}</td><td class="num">${usd0(r27.federalIncome)}</td><td class="num">${ssExtra > 0.5 ? `+${usd0(ssExtra)}` : "$0"}</td><td class="num strong">${netDelta >= 0 ? `+${usd0(netDelta)}` : `−${usd0(Math.abs(netDelta))}`}</td></tr>`;
+      })
+      .join("");
+    guides.push(
+      guide(ctx, {
+        slug: "federal-tax-brackets-2027",
+        kicker: "Guide · tax year 2027",
+        published: "2026-12-03",
+        lastmod: "2026-12-03",
+        ctaHref: "/",
+        ctaLabel: "Run your 2026 paycheck baseline",
+        crumb: "Federal tax brackets for 2027",
+        blurb: "Rev. Proc. 2026-35 brackets, standard deduction and 2027 paycheck impact",
+        title: "2027 Federal Tax Brackets & Standard Deduction (Rev. Proc. 2026-35) | LocalTakehome",
+        description: `Official 2027 federal income tax brackets, standard deduction (${usd0(f27.standardDeduction.single)} single, ${usd0(f27.standardDeduction.mfj)} joint), ${usd0(f27.fica.socialSecurityWageBase)} Social Security cap, and how your 2027 paycheck changes.`,
+        h1: "2027 federal income tax brackets and paycheck changes",
+        lede: `Under IRS Rev. Proc. 2026-35, the 2027 standard deduction rises to ${usd0(f27.standardDeduction.single)} single (${usd0(f27.standardDeduction.mfj)} joint), every bracket widens, and the Social Security wage base climbs to ${usd0(f27.fica.socialSecurityWageBase)}.`,
+        body: `<div class="prose">
+          <h2>What changes in your 2027 paycheck</h2>
+          <p>For tax year 2027 (returns filed in spring 2028), the IRS adjusted all seven bracket thresholds and standard deductions upward for inflation, while the Social Security Administration raised the taxable wage cap from ${usd0(fica.socialSecurity.wageBase)} to <strong>${usd0(f27.fica.socialSecurityWageBase)}</strong>:</p>
+          <ul>
+            <li><strong>Standard deduction:</strong> ${usd0(f27.standardDeduction.single)} for single and married filing separately (+${usd0(f27.standardDeduction.single - fed.standardDeduction.single)}), ${usd0(f27.standardDeduction.mfj)} for married filing jointly (+${usd0(f27.standardDeduction.mfj - fed.standardDeduction.mfj)}), and ${usd0(f27.standardDeduction.hoh)} for head of household (+${usd0(f27.standardDeduction.hoh - fed.standardDeduction.hoh)}).</li>
+            <li><strong>Social Security wage base:</strong> ${usd0(f27.fica.socialSecurityWageBase)} (+${usd0(f27.fica.socialSecurityWageBase - fica.socialSecurity.wageBase)}), raising the maximum employee Social Security tax from ${usd(fica.socialSecurity.employeeMax)} to <strong>${usd(f27.fica.socialSecurityEmployeeMax)}</strong>.</li>
+            <li><strong>401(k) and HSA limits:</strong> 401(k) employee deferrals increase to ${usd0(f27.limits.electiveDeferral401k)}, and HSAs increase to ${usd0(f27.limits.hsaSelfOnly)} self-only / ${usd0(f27.limits.hsaFamily)} family (<a href="/guides/401k-and-hsa-limits-2027/">full 2027 limits guide</a>).</li>
+          </ul>
+          <h2>2027 federal income tax brackets</h2>
+          <p>The seven marginal rates remain 10%, 12%, 22%, 24%, 32%, 35% and 37%. Only taxable income above each threshold is taxed at that bracket's rate.</p>
+          </div>
+          <div class="table-pair">${tables27}</div>
+          <div class="prose">
+          <h2>2026 vs. 2027 paycheck impact by salary</h2>
+          <p>For earners under ${usd0(fica.socialSecurity.wageBase)}, wider 2027 brackets and the larger standard deduction lower federal income tax automatically. Earners above ${usd0(fica.socialSecurity.wageBase)} pay up to ${usd(f27.fica.socialSecurityEmployeeMax - fica.socialSecurity.employeeMax)} more in Social Security tax, which partially offsets the income-tax cut:</p>
+          </div>
+          <div class="table-wrap"><table><caption>Single filer, standard deduction, federal income tax + Social Security comparison</caption><thead><tr><th scope="col">Salary</th><th scope="col" class="num">2026 federal tax</th><th scope="col" class="num">2027 federal tax</th><th scope="col" class="num">Extra 2027 SS tax</th><th scope="col" class="num">Net annual change</th></tr></thead><tbody>${diffRows}</tbody></table></div>
+          <div class="prose">
+          <h2>Steps to take before January 2027</h2>
+          <ul>
+            <li><strong>Update 401(k), HSA and FSA elections during open enrollment</strong> if you aim to max out the higher ${usd0(f27.limits.electiveDeferral401k)} 401(k) or ${usd0(f27.limits.hsaSelfOnly)}/${usd0(f27.limits.hsaFamily)} HSA caps.</li>
+            <li><strong>Check your January 2027 pay stub</strong> to confirm your employer loaded the 2027 IRS Publication 15-T withholding tables.</li>
+            <li><strong>Compare with 2026 brackets</strong> on our <a href="/guides/federal-tax-brackets-2026/">2026 federal tax brackets page</a>.</li>
+          </ul>
+          </div>`,
+        faqs: [
+          ["What is the 2027 standard deduction?", `${usd0(f27.standardDeduction.single)} for single and married filing separately, ${usd0(f27.standardDeduction.mfj)} for married filing jointly, and ${usd0(f27.standardDeduction.hoh)} for head of household.`],
+          ["What is the 2027 Social Security wage limit?", `${usd0(f27.fica.socialSecurityWageBase)}, up ${usd0(f27.fica.socialSecurityWageBase - fica.socialSecurity.wageBase)} from 2026. The maximum employee Social Security tax is ${usd(f27.fica.socialSecurityEmployeeMax)}.`],
+          ["Will my paycheck go up in January 2027?", "For most workers earning below the Social Security cap with unchanged pay and benefits, take-home pay rises slightly in January 2027 because the standard deduction and tax brackets widened for inflation."],
+        ],
+        sources: f27.sources,
+      }),
+    );
+  }
+
+  /* 13. 2027 401(k), IRA, HSA & FSA limits */
+  {
+    const f27 = ctx.federal2027;
+    const L27 = f27.limits;
+    guides.push(
+      guide(ctx, {
+        slug: "401k-and-hsa-limits-2027",
+        kicker: "Guide · tax year 2027",
+        published: "2026-12-03",
+        lastmod: "2026-12-03",
+        ctaHref: "/401k-calculator/",
+        ctaLabel: "Test your 401(k) paycheck impact",
+        crumb: "401(k), IRA and HSA limits for 2027",
+        blurb: "2027 vs. 2026 contribution caps and paycheck planning",
+        title: "2027 401(k), HSA, FSA & IRA Contribution Limits (vs. 2026) | LocalTakehome",
+        description: `Official 2027 contribution limits: 401(k) ${usd0(L27.electiveDeferral401k)}, age 50+ catch-up ${usd0(L27.catchUp401k)}, ages 60–63 ${usd0(L27.catchUp401kAge60to63)}, HSA ${usd0(L27.hsaSelfOnly)}/${usd0(L27.hsaFamily)}, Health FSA ${usd0(L27.healthFsa)}, IRA ${usd0(L27.ira)}.`,
+        h1: "401(k), HSA, FSA and IRA contribution limits for 2027",
+        lede: `The IRS raised the 2027 employee 401(k) limit to ${usd0(L27.electiveDeferral401k)}, HSA limits to ${usd0(L27.hsaSelfOnly)} / ${usd0(L27.hsaFamily)}, and Health FSA to ${usd0(L27.healthFsa)}. Here is every 2027 limit side by side with 2026.`,
+        body: `<div class="table-wrap"><table><caption>Official 2026 vs. 2027 IRS contribution limits</caption><thead><tr><th scope="col">Account</th><th scope="col" class="num">2026 limit</th><th scope="col" class="num">2027 limit</th><th scope="col" class="num">Change</th></tr></thead><tbody>
+            <tr><th scope="row">401(k), 403(b), most 457(b), TSP (employee)</th><td class="num">${usd0(L.electiveDeferral401k)}</td><td class="num strong">${usd0(L27.electiveDeferral401k)}</td><td class="num">+${usd0(L27.electiveDeferral401k - L.electiveDeferral401k)}</td></tr>
+            <tr><th scope="row">401(k) catch-up (age 50+)</th><td class="num">${usd0(L.catchUp401k)}</td><td class="num strong">${usd0(L27.catchUp401k)}</td><td class="num">+${usd0(L27.catchUp401k - L.catchUp401k)}</td></tr>
+            <tr><th scope="row">401(k) super catch-up (ages 60–63)</th><td class="num">${usd0(L.catchUp401kAge60to63)}</td><td class="num strong">${usd0(L27.catchUp401kAge60to63)}</td><td class="num">+${usd0(L27.catchUp401kAge60to63 - L.catchUp401kAge60to63)}</td></tr>
+            <tr><th scope="row">Defined contribution total (employee + employer)</th><td class="num">—</td><td class="num strong">${usd0(L27.definedContributionTotal)}</td><td class="num">—</td></tr>
+            <tr><th scope="row">Traditional or Roth IRA</th><td class="num">${usd0(L.ira)}</td><td class="num strong">${usd0(L27.ira)}</td><td class="num">$0</td></tr>
+            <tr><th scope="row">IRA catch-up (age 50+)</th><td class="num">${usd0(L.iraCatchUp)}</td><td class="num strong">${usd0(L27.iraCatchUp)}</td><td class="num">$0</td></tr>
+            <tr><th scope="row">HSA (self-only HDHP)</th><td class="num">${usd0(L.hsaSelfOnly)}</td><td class="num strong">${usd0(L27.hsaSelfOnly)}</td><td class="num">+${usd0(L27.hsaSelfOnly - L.hsaSelfOnly)}</td></tr>
+            <tr><th scope="row">HSA (family HDHP)</th><td class="num">${usd0(L.hsaFamily)}</td><td class="num strong">${usd0(L27.hsaFamily)}</td><td class="num">+${usd0(L27.hsaFamily - L.hsaFamily)}</td></tr>
+            <tr><th scope="row">Health FSA salary reduction</th><td class="num">${usd0(L.healthFsa)}</td><td class="num strong">${usd0(L27.healthFsa)}</td><td class="num">+${usd0(L27.healthFsa - L.healthFsa)}</td></tr>
+          </tbody></table></div>
+          <div class="prose">
+          <h2>Per-paycheck math to max out in 2027</h2>
+          <ul>
+            <li><strong>Maxing a 401(k) (${usd0(L27.electiveDeferral401k)}):</strong> ${usd(L27.electiveDeferral401k / 26)} per biweekly paycheck, or ${usd(L27.electiveDeferral401k / 24)} per semimonthly paycheck.</li>
+            <li><strong>Age 50+ max (${usd0(L27.electiveDeferral401k + L27.catchUp401k)}):</strong> ${usd((L27.electiveDeferral401k + L27.catchUp401k) / 26)} per biweekly paycheck.</li>
+            <li><strong>Ages 60–63 super catch-up max (${usd0(L27.electiveDeferral401k + L27.catchUp401kAge60to63)}):</strong> ${usd((L27.electiveDeferral401k + L27.catchUp401kAge60to63) / 26)} per biweekly paycheck.</li>
+            <li><strong>Maxing an HSA:</strong> ${usd(L27.hsaSelfOnly / 26)} per biweekly check (self-only) or ${usd(L27.hsaFamily / 26)} (family), minus any employer HSA seed contribution.</li>
+          </ul>
+          <h2>SECURE 2.0 mandatory Roth catch-up rule</h2>
+          <p>Workers age 50 and older whose prior-year FICA wages from their employer exceeded ${usd0(L27.rothCatchUpWageThreshold)} must direct 401(k), 403(b) and governmental 457(b) catch-up contributions to a <strong>Roth (after-tax)</strong> bucket. Base deferrals up to ${usd0(L27.electiveDeferral401k)} can still be traditional pre-tax. See our <a href="/guides/pre-tax-vs-roth-401k/">Pre-tax vs. Roth 401(k) guide</a> and <a href="/guides/federal-tax-brackets-2027/">2027 federal tax brackets</a>.</p>
+          </div>`,
+        faqs: [
+          ["What is the 2027 401(k) contribution limit?", `${usd0(L27.electiveDeferral401k)} for employee deferrals, plus ${usd0(L27.catchUp401k)} at age 50+ (total ${usd0(L27.electiveDeferral401k + L27.catchUp401k)}) or ${usd0(L27.catchUp401kAge60to63)} for ages 60 to 63 (total ${usd0(L27.electiveDeferral401k + L27.catchUp401kAge60to63)}).`],
+          ["What are the 2027 HSA and Health FSA limits?", `Under Rev. Proc. 2026-24 and Rev. Proc. 2026-35, the 2027 HSA limit is ${usd0(L27.hsaSelfOnly)} self-only and ${usd0(L27.hsaFamily)} family (plus ${usd0(L27.hsaCatchUp)} at age 55+). The Health FSA limit is ${usd0(L27.healthFsa)} with a ${usd0(L27.healthFsaCarryover)} maximum carryover.`],
+          ["Did the IRA limit change for 2027?", `No. The traditional and Roth IRA contribution limit remains ${usd0(L27.ira)}, plus a ${usd0(L27.iraCatchUp)} catch-up for savers age 50 and older.`],
+        ],
+        sources: f27.sources,
+      }),
+    );
+  }
+
+  /* 14. Quarterly estimated taxes for 1099 contractors */
+  {
+    const ex = run({ grossAnnual: 115000, state: "CO", employment: "contractor", businessExpensesAnnual: 15000 });
+    const fedSE = ex.annual.federalIncome + ex.annual.socialSecurity + ex.annual.medicare + ex.annual.additionalMedicare;
+    const total = fedSE + ex.annual.stateIncome;
+    guides.push(
+      guide(ctx, {
+        slug: "quarterly-estimated-taxes-2026",
+        published: "2026-12-03",
+        lastmod: "2026-12-03",
+        ctaHref: "/quarterly-tax-calculator/",
+        ctaLabel: "Open the quarterly 1099 calculator",
+        crumb: "Quarterly estimated taxes (1099)",
+        blurb: "IRS Form 1040-ES deadlines, safe harbor rules and how much to set aside",
+        title: "Quarterly Estimated Taxes for 1099 Contractors (2026 Guide) | LocalTakehome",
+        description: "How 2026 quarterly estimated taxes work for freelancers and 1099 contractors: Form 1040-ES due dates, self-employment tax math, safe harbor rules and a worked example.",
+        h1: "Quarterly estimated taxes for 1099 contractors",
+        lede: "When taxes aren't withheld from your paychecks, you pay the IRS and your state four times a year. Here are the 2026 due dates, safe harbor rules and exact math.",
+        body: `<div class="prose">
+          <h2>Who needs to pay quarterly taxes</h2>
+          <p>The U.S. tax system is pay-as-you-go. You generally need to make quarterly estimated payments using <strong>IRS Form 1040-ES</strong> if you expect to owe at least <strong>$1,000</strong> in federal tax for the year after subtracting any W-2 withholding and refundable credits. This applies to freelancers, independent contractors (1099-NEC), gig workers, sole proprietors and side-business owners.</p>
+          <h2>2026 IRS Form 1040-ES due dates</h2>
+          </div>
+          <div class="table-wrap narrow"><table><thead><tr><th scope="col">Quarter</th><th scope="col">Income earned</th><th scope="col">Payment due date</th></tr></thead><tbody>
+            <tr><th scope="row">Q1</th><td>Jan 1 – Mar 31, 2026</td><td>April 15, 2026</td></tr>
+            <tr><th scope="row">Q2</th><td>Apr 1 – May 31, 2026</td><td>June 15, 2026</td></tr>
+            <tr><th scope="row">Q3</th><td>Jun 1 – Aug 31, 2026</td><td>September 15, 2026</td></tr>
+            <tr><th scope="row">Q4</th><td>Sep 1 – Dec 31, 2026</td><td>January 15, 2027</td></tr>
+          </tbody></table></div>
+          <div class="prose">
+          <h2>How much to set aside: worked example</h2>
+          <p>Suppose a single freelancer in Colorado earns ${usd0(115000)} in 1099 revenue and has ${usd0(15000)} in deductible business expenses, leaving <strong>${usd0(100000)}</strong> in net profit:</p>
+          <ul>
+            <li><strong>Self-employment tax:</strong> ${pct(fica.socialSecurity.selfEmployedRate + fica.medicare.selfEmployedRate, 1)} on ${pct(fica.selfEmploymentFactor)} of profit = <strong>${usd0(ex.annual.socialSecurity + ex.annual.medicare)}</strong>.</li>
+            <li><strong>Federal income tax:</strong> after deducting half of self-employment tax and the ${usd0(fed.standardDeduction.single)} standard deduction = <strong>${usd0(ex.annual.federalIncome)}</strong>.</li>
+            <li><strong>Colorado state income tax:</strong> <strong>${usd0(ex.annual.stateIncome)}</strong>.</li>
+            <li><strong>Quarterly payments:</strong> about <strong>${usd0(fedSE / 4)}</strong> per quarter to the IRS and <strong>${usd0(ex.annual.stateIncome / 4)}</strong> per quarter to Colorado (${usd0(total / 4)} combined, or ${pct(total / 100000, 1)} of net profit).</li>
+          </ul>
+          <h2>The safe harbor rule (avoiding underpayment penalties)</h2>
+          <p>Even if your freelance income spikes late in the year, the IRS will not charge an underpayment penalty if your withholding plus timely estimated payments equal at least the smaller of:</p>
+          <ol>
+            <li><strong>90%</strong> of your current-year (2026) total tax liability, or</li>
+            <li><strong>100%</strong> of your prior-year (2025) total tax liability—raised to <strong>110%</strong> if your prior-year adjusted gross income exceeded $150,000 ($75,000 married filing separately).</li>
+          </ol>
+          <p>Use our <a href="/quarterly-tax-calculator/">Quarterly 1099 Estimated Tax Calculator</a> to compute your exact federal, state and local quarterly amounts, or compare your rate against a salary with <a href="/contractor-vs-w2/">Contractor vs. Employee</a>.</p>
+          </div>`,
+        faqs: [
+          ["What happens if I miss a quarterly estimated tax deadline?", "The IRS charges an underpayment penalty calculated daily on the unpaid amount until you pay it. Paying as soon as you realize—or increasing W-2 withholding at a day job—stops the penalty from growing."],
+          ["Can I cover 1099 side-income taxes through my W-2 day job?", "Yes. Adding extra federal withholding on Step 4(c) of your W-4 is treated by the IRS as paid evenly throughout the year, which can eliminate the need to file separate Form 1040-ES vouchers."],
+          ["Do I also owe quarterly state estimated taxes?", "In most states with an income tax, yes—usually on the same April, June, September and January schedule whenever you expect to owe above the state's threshold (often $200 to $500)."],
+        ],
+        sources: [fed.sources[0], fica.sources[1], { name: "IRS, Estimated taxes (Form 1040-ES)", url: "https://www.irs.gov/businesses/small-businesses-self-employed/estimated-taxes" }],
+      }),
+    );
+  }
+
   guides.push(...extraGuides(ctx, guide));
+  for (const item of guides) finalizeGuide(ctx, item, guides);
 
   const index = {
     path: "/guides/",

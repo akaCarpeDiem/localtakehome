@@ -35,8 +35,8 @@ const STATUS_OPTIONS = [
 
 const FREQ_OPTIONS = [
   ["weekly", "Weekly", "Weekly"],
-  ["biweekly", "Every 2 weeks", "2 weeks"],
-  ["semimonthly", "Twice a month", "2× month"],
+  ["biweekly", "Every 2 weeks", "2 wks"],
+  ["semimonthly", "Twice a month", "2×/mo"],
   ["monthly", "Monthly", "Monthly"],
 ];
 

@@ -1,6 +1,7 @@
 /** City and county pages, the city directory, and the local tax guide. */
 import { faqHTML, faqLd } from "../lib/layout.mjs";
 import { calculatorBlock, esc, linkList, longDate, pct, rateLabel, sourcesList, statePath, takeHomeTable, usd, usd0 } from "../lib/shared.mjs";
+import { keepOfNext } from "../../src/js/engine.mjs";
 import { CITIES, CITY_BY_LOCAL, cityPath } from "../content/cities.mjs";
 
 const BIG = ["new-york-city", "los-angeles", "chicago", "houston", "phoenix", "philadelphia", "seattle", "miami", "denver", "atlanta", "boston"];
@@ -25,8 +26,12 @@ function cityPage(ctx, city) {
   const r60 = at(60000);
   const stateOnly = ctx.run({ state: state.id, grossAnnual: 85000 });
   const place = city.name;
-  const inPlace = `${city.county ? "in " : "in "}${place}`;
+  const inPlace = `in ${place}`;
   const localCost = r85.annual.local;
+  const keep85 = keepOfNext({ payType: "salary", frequency: "biweekly", filingStatus: "single", ...base, grossAnnual: 85000 }, ctx.tables);
+  const f27 = ctx.run2027Federal(85000, "single");
+  const fedSave27 = r85.annual.federalIncome - f27.federalIncome;
+  const monthly85 = r85.annual.net / 12;
   const preset = { state: state.id, ...(city.local ? { local: city.local } : {}) };
 
   let localSection;
@@ -98,6 +103,7 @@ function cityPage(ctx, city) {
       <section class="prose">
         <h2>${esc(state.name)} taxes ${inPlace}</h2>
         <p>${stateNote}${local && Math.abs(stateOnly.annual.net - r85.annual.net) > 0.5 ? ` Elsewhere in ${esc(state.name)}, with no local tax, the same ${usd0(85000)} leaves ${usd0(stateOnly.annual.net)}.` : ""}</p>
+        <p>At ${usd0(85000)} a year ${inPlace}, your effective total tax rate is <strong>${pct(r85.effectiveTaxRate, 1)}</strong>, and you keep about <strong>${usd0(keep85 * 1000)}</strong> of your next $1,000 in raises or bonuses. On a 50/30/20 monthly budget from ${usd0(monthly85)} in net pay, that allocates about ${usd0(monthly85 * 0.5)} for essentials (up to ${usd0(monthly85 * 0.3)} for housing), ${usd0(monthly85 * 0.3)} for discretionary spending, and ${usd0(monthly85 * 0.2)} for savings. Looking ahead to 2027, the IRS inflation adjustments reduce federal income tax on ${usd0(85000)} by about <strong>${usd0(fedSave27)}</strong> for a single filer (<a href="/guides/federal-tax-brackets-2027/">see 2027 brackets</a>).</p>
         <p><a href="${statePath(state)}">${esc(state.name)} paycheck calculator and tax rates</a></p>
       </section>
       <section>
@@ -118,8 +124,9 @@ function cityPage(ctx, city) {
     path: cityPath(city),
     section: "/states/",
     kind: "calculator",
-    title: `${place}${city.county ? ", Maryland" : ""} Paycheck Calculator 2026: Take-Home Pay | LocalTakehome`,
-    description: `Work out your 2026 take-home pay ${inPlace}${city.county ? ", Maryland" : `, ${state.name}`}: federal tax, ${state.wageTax ? `${state.name} income tax` : "no state income tax"}${local ? ` and the ${place} local tax (${localRateText(local)})` : ", and no city income tax"}, line by line.`,
+    lastmod: (local ? local.lastVerified : state.lastVerified) || ctx.verified,
+    title: `${place}${city.county ? `, ${state.name}` : ""} Paycheck Calculator 2026: Take-Home Pay | LocalTakehome`,
+    description: `Work out your 2026 take-home pay ${inPlace}, ${state.name}: federal tax, ${state.wageTax ? `${state.name} income tax` : "no state income tax"}${local ? ` and the ${place} local tax (${localRateText(local)})` : ", and no city income tax"}, line by line.`,
     h1: `${place} paycheck calculator`,
     trail: [{ label: "States", href: "/states/" }, { label: state.name, href: statePath(state) }, { label: place }],
     ld: [faqLd(faqs)],

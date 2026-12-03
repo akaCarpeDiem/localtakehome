@@ -178,10 +178,63 @@ export function renderHeadline(result, { sample = false, view = "period", keepNe
     <div class="stats">${stats}</div>`;
 }
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export function renderSSCapNotice(result) {
+  const cap = result.ssCapInfo;
+  if (!cap || cap.periodNumber >= cap.periods) return "";
+  const monthIdx = Math.min(11, Math.floor(((cap.periodNumber - 0.5) / cap.periods) * 12));
+  return `<div class="ss-boost" role="status">
+    <strong>Paycheck boost in ${MONTHS[monthIdx]}:</strong> Your pay crosses the ${usd0(cap.wageBase)} Social Security wage limit around paycheck ${cap.periodNumber} of ${cap.periods}. After that, the 6.2% Social Security deduction stops and your take-home rises by about <strong>+${usd(cap.perCheckBoost)} per paycheck</strong> for the rest of the year.
+  </div>`;
+}
+
+export function renderBracketLadder(result) {
+  const ladder = result.federalLadder;
+  if (!ladder?.slices?.length || ladder.taxable <= 0) return "";
+  const total = ladder.taxable;
+  const bar = ladder.slices
+    .map((s, idx) => `<span class="lb-${Math.min(idx, 6)}" style="width:${Math.max(2, (s.amount / total) * 100).toFixed(2)}%" title="${(s.rate * 100).toFixed(0)}% bracket: ${usd0(s.amount)} taxed -> ${usd0(s.tax)}"></span>`)
+    .join("");
+  const rows = ladder.slices
+    .map((s, idx) => `<li><span class="dot lb-${Math.min(idx, 6)}" aria-hidden="true"></span><span class="ladder-rate">${(s.rate * 100).toFixed(0)}%</span><span class="ladder-amt">${usd0(s.amount)} taxed</span><span class="ladder-tax">${usd0(s.tax)}</span></li>`)
+    .join("");
+  const room = ladder.nextThreshold
+    ? `<p class="fine">You have <strong>${usd0(ladder.nextThreshold - total)}</strong> of taxable income left before the ${(ladder.nextRate * 100).toFixed(0)}% bracket begins—only dollars above that line are taxed at ${(ladder.nextRate * 100).toFixed(0)}%.</p>`
+    : `<p class="fine">You are in the top federal bracket (${(ladder.slices.at(-1).rate * 100).toFixed(0)}%).</p>`;
+  return `<section class="ladder" aria-label="Federal tax bracket breakdown">
+    <h3>How your federal tax brackets stack</h3>
+    <div class="ladder-bar" aria-hidden="true">${bar}</div>
+    <ul class="ladder-list">${rows}</ul>
+    ${room}
+  </section>`;
+}
+
+export function renderBudgetSnapshot(result) {
+  const monthly = result.annual.net / 12;
+  if (monthly < 50) return "";
+  const needs = monthly * 0.5;
+  const wants = monthly * 0.3;
+  const save = monthly * 0.2;
+  const rent = monthly * 0.3;
+  return `<section class="budget" aria-label="Monthly budget guide">
+    <h3>50/30/20 monthly take-home budget</h3>
+    <div class="budget-bar" aria-hidden="true"><span class="bg-needs" style="width:50%"></span><span class="bg-wants" style="width:30%"></span><span class="bg-save" style="width:20%"></span></div>
+    <div class="budget-grid">
+      <div class="budget-item"><span class="dot bg-needs" aria-hidden="true"></span><span>Essentials (50%)</span><strong>${usd0(needs)}/mo</strong><small>Rent guideline (30%): ${usd0(rent)}/mo</small></div>
+      <div class="budget-item"><span class="dot bg-wants" aria-hidden="true"></span><span>Discretionary (30%)</span><strong>${usd0(wants)}/mo</strong><small>Dining, travel, hobbies</small></div>
+      <div class="budget-item"><span class="dot bg-save" aria-hidden="true"></span><span>Savings &amp; debt (20%)</span><strong>${usd0(save)}/mo</strong><small>${usd0(save * 12)}/yr beyond payroll 401(k)</small></div>
+    </div>
+  </section>`;
+}
+
 export function renderResult(result, opts = {}) {
   return `${renderHeadline(result, opts)}
+    ${renderSSCapNotice(result)}
     ${renderChart(result)}
+    ${renderBracketLadder(result)}
     ${renderLines(result)}
+    ${renderBudgetSnapshot(result)}
     ${renderMath(result)}
     ${renderNotes(result)}
     ${renderSources(result)}`;

@@ -54,6 +54,135 @@ function initCopyButtons() {
   });
 }
 
+const STATE_CODES = { al: "AL", ak: "AK", az: "AZ", ar: "AR", ca: "CA", co: "CO", ct: "CT", de: "DE", dc: "DC", fl: "FL", ga: "GA", hi: "HI", id: "ID", il: "IL", in: "IN", ia: "IA", ks: "KS", ky: "KY", la: "LA", me: "ME", md: "MD", ma: "MA", mi: "MI", mn: "MN", ms: "MS", mo: "MO", mt: "MT", ne: "NE", nv: "NV", nh: "NH", nj: "NJ", nm: "NM", ny: "NY", nc: "NC", nd: "ND", oh: "OH", ok: "OK", or: "OR", pa: "PA", ri: "RI", sc: "SC", sd: "SD", tn: "TN", tx: "TX", ut: "UT", vt: "VT", va: "VA", wa: "WA", wv: "WV", wi: "WI", wy: "WY" };
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function initSearch() {
+  const dialog = document.querySelector("#site-search");
+  const input = document.querySelector("#search-input");
+  const list = document.querySelector("#search-results");
+  if (!dialog || !input || !list) return;
+  let index = null;
+
+  async function ensureIndex() {
+    if (index) return index;
+    try {
+      const res = await fetch("/search-index.json");
+      if (res.ok) index = await res.json();
+    } catch {
+      index = [];
+    }
+    return index || [];
+  }
+
+  function quickCalcMatches(raw) {
+    const m = /^\$?([0-9][0-9,.]*)(k)?\s*(?:\/hr|hr|an hour)?\s*([a-zA-Z]{2})?$/i.exec(raw.trim());
+    if (!m) return [];
+    let amt = parseFloat(m[1].replace(/,/g, ""));
+    if (!Number.isFinite(amt) || amt <= 0) return [];
+    if (m[2]) amt *= 1000;
+    const isHourly = /\/hr|\bhr\b|hour/i.test(raw) || amt <= 250;
+    const st = m[3] ? STATE_CODES[m[3].toLowerCase()] : "";
+    const out = [];
+    if (isHourly) {
+      const url = `/hourly-paycheck-calculator/?type=hourly&pay=${amt}${st ? `&state=${st}` : ""}`;
+      out.push({ t: `Calculate $${amt}/hr${st ? ` in ${st}` : ""}`, u: url, k: "Instant", d: "Open the live hourly paycheck calculator pre-filled with this wage" });
+    } else {
+      const fmt = `$${Math.round(amt).toLocaleString("en-US")}`;
+      const url = `/?pay=${Math.round(amt)}${st ? `&state=${st}` : ""}`;
+      out.push({ t: `Calculate ${fmt}/yr${st ? ` in ${st}` : ""}`, u: url, k: "Instant", d: "Open the live paycheck calculator pre-filled with this salary" });
+    }
+    return out;
+  }
+
+  function render(items, raw) {
+    const q = raw.trim().toLowerCase();
+    const quick = q ? quickCalcMatches(raw) : [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const hits = q
+      ? items
+          .map((item) => {
+            const hay = `${item.t} ${item.k} ${item.u} ${item.d}`.toLowerCase();
+            if (!tokens.every((tok) => hay.includes(tok))) return null;
+            let score = 0;
+            if (item.t.toLowerCase().startsWith(q)) score += 4;
+            else if (item.t.toLowerCase().includes(q)) score += 2;
+            if (item.k === "Calculator" || item.k === "State") score += 1;
+            return { item, score };
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 10)
+          .map((x) => x.item)
+      : items.filter((item) => ["/", "/compare/", "/bonus-calculator/", "/401k-calculator/", "/quarterly-tax-calculator/", "/guides/federal-tax-brackets-2027/", "/california-paycheck-calculator/", "/new-york-city-paycheck-calculator/"].includes(item.u)).slice(0, 8);
+    const all = [...quick, ...hits];
+    if (!all.length) {
+      list.innerHTML = `<p class="search-empty">No direct match. Try a state name, city, tool (like "401k" or "bonus"), or a salary like "85000 TX".</p>`;
+      return;
+    }
+    list.innerHTML = all
+      .map((item) => `<a class="search-item" href="${escHtml(item.u)}" role="option"><span class="search-kind">${escHtml(item.k)}</span><span class="search-main"><strong>${escHtml(item.t)}</strong><small>${escHtml(item.d)}</small></span></a>`)
+      .join("");
+  }
+
+  async function open() {
+    const items = await ensureIndex();
+    if (!dialog.open) dialog.showModal();
+    input.value = "";
+    render(items, "");
+    input.focus();
+  }
+
+  document.querySelectorAll("[data-search-open]").forEach((btn) => btn.addEventListener("click", open));
+  document.querySelectorAll("[data-search-close]").forEach((btn) => btn.addEventListener("click", () => dialog.close()));
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  input.addEventListener("input", async () => render(await ensureIndex(), input.value));
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (dialog.open) dialog.close();
+      else open();
+    }
+  });
+}
+
+function initEmbedBuilder() {
+  const form = document.querySelector("[data-embed-builder]");
+  if (!form) return;
+  const codeEl = document.querySelector("#embed-custom");
+  const frameEl = document.querySelector("#embed-preview-frame");
+  const linkEl = document.querySelector("#embed-preview-link");
+  function update() {
+    const path = form.elements.path.value || "/paycheck-calculator/";
+    const pay = form.elements.pay.value.trim().replace(/[^0-9.]/g, "");
+    const height = Math.max(800, Math.min(2600, parseInt(form.elements.height.value, 10) || 1650));
+    const q = new URLSearchParams({ embed: "1" });
+    if (pay) q.set("pay", pay);
+    const src = `https://localtakehome.com${path}?${q.toString()}`;
+    const label = form.elements.path.selectedOptions[0]?.textContent || "Paycheck calculator";
+    const snippet = `<iframe title="${label} — LocalTakehome" src="${src}" width="100%" height="${height}" style="border:0;max-width:1100px" loading="lazy"></iframe>\n<p style="font-size:14px">Paycheck calculator by <a href="https://localtakehome.com${path}">LocalTakehome</a></p>`;
+    if (codeEl) codeEl.textContent = snippet;
+    if (linkEl) linkEl.href = `${path}?${q.toString()}`;
+    if (frameEl && frameEl.dataset.loaded === "1") frameEl.src = `${path}?${q.toString()}`;
+  }
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  const toggle = document.querySelector("[data-embed-preview]");
+  toggle?.addEventListener("click", () => {
+    if (!frameEl) return;
+    frameEl.hidden = false;
+    frameEl.dataset.loaded = "1";
+    update();
+    toggle.remove();
+  });
+  update();
+}
+
 function parse(json) {
   try {
     return JSON.parse(json || "{}");
@@ -73,6 +202,8 @@ async function boot() {
   initMenu();
   initShortcuts();
   initCopyButtons();
+  initSearch();
+  initEmbedBuilder();
   if (new URLSearchParams(location.search).get("embed") === "1") document.body.classList.add("embed");
 
   const calculator = document.querySelector("#calculator");

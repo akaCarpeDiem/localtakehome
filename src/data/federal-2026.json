@@ -141,6 +141,7 @@
   "supplementalWithholdingRate": 0.22,
   "catchUp401k": 8000,
   "catchUp401kAge60to63": 11250,
+  "rothCatchUpWageThreshold": 150000,
   "ira": 7500,
   "iraCatchUp": 1100
  },

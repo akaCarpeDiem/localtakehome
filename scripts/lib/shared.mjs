@@ -4,11 +4,13 @@ import { commas, esc, pct, slugify, usd, usd0 } from "../../src/js/format.mjs";
 import { defaults, hoursPerYear, shellHTML, toEngineInput, whatIfHTML } from "../../src/js/calc-form.mjs";
 import { renderResult } from "../../src/js/view.mjs";
 import { renderTool, toolValues } from "../../src/js/tools.mjs";
+import { loadFederal2027 } from "./tables.mjs";
 
 export { commas, esc, pct, slugify, usd, usd0 };
 
 export const SALARY_STEPS = [30000, 40000, 50000, 60000, 75000, 85000, 100000, 125000, 150000, 200000, 250000];
 export const STATE_SALARY_PAGES = [30000, 40000, 50000, 60000, 70000, 75000, 80000, 90000, 100000, 120000, 150000, 200000];
+export const INDEXED_STATE_SALARY_PAGES = [50000, 60000, 75000, 100000, 120000, 150000, 200000];
 export const NATIONAL_SALARY_PAGES = [20000, 25000, 30000, 35000, 40000, 45000, 50000, 55000, 60000, 65000, 70000, 75000, 80000, 85000, 90000, 95000, 100000, 110000, 120000, 130000, 140000, 150000, 175000, 200000, 250000, 300000, 400000, 500000];
 export const HOURLY_PAGES = [10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 35, 38, 40, 45, 50, 55, 60, 75, 100];
 
@@ -62,7 +64,24 @@ export function makeContext(tables) {
   const locals = tables.local.jurisdictions.filter((row) => row.method !== "reference");
   const run = (input) => calculateTakeHome({ payType: "salary", frequency: "biweekly", filingStatus: "single", ...input }, tables);
   const verified = [tables.federal.lastVerified, tables.states.lastVerified, tables.local.lastVerified].sort().at(-1);
-  return { tables, states, byId, slugs, locals, run, verified, verifiedLong: longDate(verified) };
+  const federal2027 = loadFederal2027();
+  const run2027Federal = (grossAnnual, status = "single") => {
+    const sd = federal2027.standardDeduction[status] ?? federal2027.standardDeduction.single;
+    const taxable = Math.max(0, grossAnnual - sd);
+    const sched = federal2027.brackets[status] || federal2027.brackets.single;
+    let tax = 0;
+    for (let i = 0; i < sched.length; i++) {
+      const start = sched[i].over;
+      const end = sched[i + 1]?.over ?? Infinity;
+      if (taxable > start) tax += (Math.min(taxable, end) - start) * sched[i].rate;
+    }
+    const ss = Math.min(grossAnnual, federal2027.fica.socialSecurityWageBase) * federal2027.fica.socialSecurityEmployeeRate;
+    const med = grossAnnual * federal2027.fica.medicareEmployeeRate;
+    const addThreshold = tables.fica.additionalMedicare.thresholds[status] ?? 200000;
+    const addMed = Math.max(0, grossAnnual - addThreshold) * federal2027.fica.additionalMedicareRate;
+    return { taxable, federalIncome: tax, socialSecurity: ss, medicare: med + addMed, totalFederalAndFica: tax + ss + med + addMed };
+  };
+  return { tables, federal2027, run2027Federal, states, byId, slugs, locals, run, verified, verifiedLong: longDate(verified) };
 }
 
 /** The calculator, pre-rendered with a preset. The browser picks it up from the same markup. */

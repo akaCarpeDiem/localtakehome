@@ -290,6 +290,25 @@ export function toolPages(ctx) {
       ],
     },
     {
+      path: "/quarterly-tax-calculator/",
+      tool: "quarterly",
+      crumb: "Quarterly 1099 tax",
+      title: "Quarterly Estimated Tax Calculator 2026: 1099 & Self-Employed | LocalTakehome",
+      description: "Work out your 2026 quarterly estimated taxes (IRS Form 1040-ES) for 1099 freelance and contractor income: federal, self-employment, state and local tax by quarter.",
+      h1: "Quarterly estimated tax calculator",
+      lede: "Enter your 1099 revenue and business expenses to see how much to set aside each quarter for 2026 federal, self-employment, state and city taxes.",
+      prose: `<h2>How quarterly estimated taxes work in 2026</h2>
+        <p>When you earn 1099, freelance or business income with no employer withholding, the IRS expects you to pay tax as you earn it in four installments using <strong>Form 1040-ES</strong>—due April 15, June 15, September 15, and January 15 of the following year. Most states with an income tax follow the same four deadlines.</p>
+        <p>Your quarterly total combines two pieces: <strong>self-employment tax</strong> (${pct(fica.socialSecurity.selfEmployedRate + fica.medicare.selfEmployedRate, 1)} on ${pct(fica.selfEmploymentFactor)} of net profit, with the Social Security portion capped at ${usd0(fica.socialSecurity.wageBase)}) plus regular federal, state and local income tax after subtracting half of your self-employment tax and the standard deduction.</p>
+        <h3>Safe harbor rule to avoid penalties</h3>
+        <p>You generally avoid IRS underpayment penalties if your quarterly payments and withholding cover at least <strong>90% of this year's tax</strong> or <strong>100% of last year's total tax</strong> (<strong>110%</strong> if last year's adjusted gross income was over $150,000, or $75,000 married filing separately). See the full <a href="/guides/quarterly-estimated-taxes-2026/">2026 quarterly estimated tax guide</a> for details.</p>`,
+      faqs: [
+        ["How much should a 1099 contractor set aside for taxes?", "For most solo contractors, 25% to 35% of net profit covers federal income tax, 15.3% self-employment tax and state tax. Enter your exact revenue, expenses and state above for your specific percentage."],
+        ["When are 2026 quarterly estimated taxes due?", "April 15, 2026 (Q1), June 15, 2026 (Q2), September 15, 2026 (Q3), and January 15, 2027 (Q4)."],
+        ["Does this include the 20% QBI deduction?", "No. The qualified business income (Section 199A) deduction is left out, so if you qualify, your actual federal tax bill will be lower than this conservative set-aside."],
+      ],
+    },
+    {
       path: "/employer-cost-calculator/",
       tool: "employer",
       crumb: "Employer cost",

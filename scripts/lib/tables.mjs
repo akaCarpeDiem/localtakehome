@@ -17,3 +17,8 @@ export function loadTables() {
     payroll: read("state-payroll-2026.json"),
   };
 }
+
+/** Official 2027 federal & FICA inflation adjustments (for 2027 guides and previews). */
+export function loadFederal2027() {
+  return read("federal-2027.json");
+}

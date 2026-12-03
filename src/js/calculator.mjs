@@ -142,7 +142,7 @@ export function mountCalculator(root, options = {}) {
     bar = document.createElement("div");
     bar.className = "netbar";
     bar.hidden = true;
-    bar.innerHTML = `<div><span class="netbar-label">Take-home</span><strong data-netbar></strong> <span class="netbar-unit" data-netbar-unit></span></div><a href="#result" class="btn solid small">See the breakdown</a>`;
+    bar.innerHTML = `<div class="netbar-copy"><span class="netbar-label">Take-home</span><span class="netbar-val"><strong data-netbar></strong> <span class="netbar-unit" data-netbar-unit></span></span></div><a href="#result" class="btn solid small">Breakdown</a>`;
     document.body.append(bar);
   }
   if ("IntersectionObserver" in window) {
