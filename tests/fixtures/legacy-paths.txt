@@ -80,3 +80,7 @@
 /wisconsin-paycheck-calculator/
 /wyoming-paycheck-calculator/
 /yonkers-paycheck-calculator/
+/quarterly-tax-calculator/
+/guides/federal-tax-brackets-2027/
+/guides/401k-and-hsa-limits-2027/
+/guides/quarterly-estimated-taxes-2026/
