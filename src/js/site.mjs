@@ -102,12 +102,15 @@ function initSearch() {
     const q = raw.trim().toLowerCase();
     const quick = q ? quickCalcMatches(raw) : [];
     const tokens = q.split(/\s+/).filter(Boolean);
+    const stateMatch = tokens.map((tok) => STATE_CODES[tok]).find(Boolean);
     const hits = q
       ? items
           .map((item) => {
             const hay = `${item.t} ${item.k} ${item.u} ${item.d}`.toLowerCase();
-            if (!tokens.every((tok) => hay.includes(tok))) return null;
-            let score = 0;
+            const fullMatch = tokens.every((tok) => hay.includes(tok));
+            const stateBoost = stateMatch && quick.length && item.k === "State" && hay.includes(stateMatch.toLowerCase());
+            if (!fullMatch && !stateBoost) return null;
+            let score = fullMatch ? 2 : 0;
             if (item.t.toLowerCase().startsWith(q)) score += 4;
             else if (item.t.toLowerCase().includes(q)) score += 2;
             if (item.k === "Calculator" || item.k === "State") score += 1;
@@ -142,6 +145,12 @@ function initSearch() {
     if (e.target === dialog) dialog.close();
   });
   input.addEventListener("input", async () => render(await ensureIndex(), input.value));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      dialog.close();
+    }
+  });
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();

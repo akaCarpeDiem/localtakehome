@@ -333,8 +333,8 @@ function option(value, label, selected) {
   return `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(label)}</option>`;
 }
 
-function radio(name, value, current, label) {
-  return `<label><input type="radio" name="${name}" value="${value}"${current === value ? " checked" : ""}><span>${label}</span></label>`;
+function radio(name, value, current, label, aria = "") {
+  return `<label><input type="radio" name="${name}" value="${value}"${current === value ? " checked" : ""}${aria ? ` aria-label="${esc(aria)}"` : ""}><span>${label}</span></label>`;
 }
 
 function money(name, label, value, { hint = "", suffix = "", id = "" } = {}) {
@@ -426,7 +426,7 @@ export function formHTML(tables, v) {
 
     <fieldset class="field">
       <legend class="label">How often you are paid</legend>
-      <div class="seg four" role="radiogroup" aria-label="How often you are paid">${FREQ_OPTIONS.map(([id, label, short]) => radio("frequency", id, v.frequency, label === short ? label : `<span class="long">${label}</span><span class="short" aria-hidden="true">${short}</span>`)).join("")}</div>
+      <div class="seg four" role="radiogroup" aria-label="How often you are paid">${FREQ_OPTIONS.map(([id, label, short]) => radio("frequency", id, v.frequency, label === short ? label : `<span class="long">${label}</span><span class="short" aria-hidden="true">${short}</span>`, label)).join("")}</div>
     </fieldset>
 
     <div class="grid-2">
